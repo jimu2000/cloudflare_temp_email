@@ -1,6 +1,13 @@
 <!-- markdownlint-disable-file MD033 MD045 -->
 # Cloudflare Temp Email - Free Temporary Email Service
 
+> **Fork note (jimu2000):** This fork of
+> [dreamhunter2333/cloudflare_temp_email](https://github.com/dreamhunter2333/cloudflare_temp_email)
+> (MIT, upstream attribution and license retained) adds: native Bark push
+> notifications with QR code page, and an SSRF guard for user-configured
+> webhook URLs. Both changes are submitted upstream as PRs; if they are not
+> merged, this fork is maintained with those differences.
+
 <p align="center">
   <a href="https://temp-mail-docs.awsl.uk/en/" target="_blank">
     <img alt="docs" src="https://img.shields.io/badge/docs-grey?logo=vitepress">
