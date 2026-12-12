@@ -61,7 +61,7 @@ const CJK_KW = `(?:${KEYWORD_LIST.filter(k => /[\p{Script=Han}\p{Script=Hiragana
 
 // Delimiter between keyword and code: colon, dash, "is" in several languages, or a CJK particle.
 // \b is ASCII-only, so word boundaries use \p{L} lookarounds to also work for "é" / "è".
-const DELIM = '\\s{0,3}(?:[:：=—–]|(?<!\\p{L})(?:is|was|ist|est|es|é|è)(?!\\p{L})|是|为|為|は|는|은|です|הוא)[\\s:：]{0,8}';
+const DELIM = '\\s{0,3}(?:[:：=—–]|(?<!\\p{L})(?:is|was|ist|est|es|é|è)(?!\\p{L})|(?:是|为|為)?如下(?:所示)?|是|为|為|は|는|은|です|הוא)[\\s:：]{0,8}';
 // Optional opening/closing bracket or quote around the code.
 const OPEN = '[\\[【(（「『"\'“]?\\s{0,3}';
 const CLOSE = '\\s{0,3}[\\]】)）」』"\'”]?';
