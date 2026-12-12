@@ -298,6 +298,36 @@ export function htmlToText(html: string): string {
  * Notify on incoming mail. Fully isolated: any failure is logged without
  * secrets and never propagates to receiving or other channels.
  */
+// Source label for Bark titles, from sender/subject: known brands
+// first (Oracle -> 甲骨文), else sender display name, else domain.
+function barkSourceLabel(from: string, subject: string): string {
+    const hay = `${from} ${subject}`.toLowerCase();
+    const brands: [RegExp, string][] = [
+        [/oracle/, "甲骨文"], [/linux\.?do|linuxdo/, "LinuxDO"],
+        [/microsoft|outlook|live\.com/, "微软"], [/google|gmail/, "谷歌"],
+        [/github/, "GitHub"], [/cloudflare/, "Cloudflare"],
+        [/telegram/, "Telegram"], [/apple/, "Apple"],
+        [/amazon|aws/, "亚马逊"], [/openai|chatgpt/, "OpenAI"],
+        [/anthropic|claude/, "Claude"], [/discord/, "Discord"],
+        [/twitter|x\.com/, "X"], [/facebook|meta/, "Meta"],
+        [/instagram/, "Instagram"], [/paypal/, "PayPal"],
+        [/netflix/, "Netflix"], [/spotify/, "Spotify"],
+        [/docker/, "Docker"], [/gitlab/, "GitLab"],
+        [/digitalocean/, "DigitalOcean"], [/vultr/, "Vultr"],
+        [/hetzner/, "Hetzner"], [/aliyun|alibaba/, "阿里云"],
+        [/tencent/, "腾讯"], [/baidu/, "百度"],
+    ];
+    for (const [re, label] of brands) if (re.test(hay)) return label;
+    const name = from.replace(/<[^>]*>/g, "").replace(/["']/g, "").trim();
+    if (name && !name.includes("@") && name.length <= 24) return name;
+    const domain = (from.match(/@([a-z0-9.-]+)/i)?.[1] || "").toLowerCase();
+    const parts = domain.split(".").filter(Boolean);
+    const core = parts.length >= 2 ? parts[parts.length - 2] : parts[0] || "";
+    if (core && !["gmail","outlook","hotmail","yahoo","qq","163","126"].includes(core))
+        return core.charAt(0).toUpperCase() + core.slice(1);
+    return "";
+}
+
 export async function sendMailToBark(
     env: Bindings, toAddress: string,
     parsedEmailContext: ParsedEmailContext,
@@ -335,7 +365,8 @@ export async function sendMailToBark(
         // `copy` (both autoCopy spellings); long-pressing the
         // notification copies it. action=alert, no url. Other mail
         // keeps the templated title/body.
-        const title = link ? "注册链接" : code ? "验证码"
+        const source = barkSourceLabel(parsed?.sender || "", subject);
+        const title = link ? (source ? `${source}注册链接` : "注册链接") : code ? (source ? `${source}验证码 ${code}` : `验证码 ${code}`)
             : renderTemplate(settings.titleTemplate || "{subject}", values)
                 || subject || "New email";
         const body = link ? "长按通知复制链接"

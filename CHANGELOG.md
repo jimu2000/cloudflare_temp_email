@@ -19,7 +19,7 @@
 
 ### Features
 
-- feat: |Bark| Registration/verification links are now extracted locally (auth_link) and pushed copy-only: tapping shows the copy/share popup (action=alert) and never navigates to the link. Body is plain text with no link/code so history never auto-opens a preview; the link/code lives only in copy (both autoCopy spellings) and long-pressing the notification copies it.
+- feat: |Bark| Registration/verification links are now extracted locally (auth_link) and pushed copy-only: tapping shows the copy/share popup (action=alert) and never navigates to the link. Body is plain text with no link/code so history never auto-opens a preview; the link/code lives only in copy (both autoCopy spellings) and long-pressing the notification copies it. Titles carry the source extracted from sender/subject (e.g. Oracle) and code titles include the code.
 - feat: |Bark| Add a native Bark push notification channel: independent enable/mail switches, device key stored in KV and never echoed, official or self-hosted https server, test push, sound/group/level/archive, title/body templates with verification-code extraction, and a locally-rendered QR code page. Configure it in the admin panel in the Bark tab.
 - feat: |i18n| Add Traditional Chinese, French, Russian, and Italian across the interface, Worker, Telegram, and documentation.
 - feat: |i18n| Add localized Worker errors, Telegram language selection, and Arabic documentation
