@@ -3,6 +3,7 @@ import { CONSTANTS } from "../constants";
 import { validateOutboundUrl } from "../utils/ssrf";
 import { commonParseMail } from "../utils/mail_parser";
 import { extractCode, joinSubjectAndBody } from "../mail_ai_processing/extract_code";
+import { extractAuthLink } from "../mail_ai_processing/extract_link";
 
 /**
  * Native Bark push notification channel (https://github.com/Finb/Bark).
@@ -122,7 +123,7 @@ export type BarkPushResult = { success: boolean; message?: string };
  */
 export async function sendBarkPush(
     settings: BarkSettings, title: string, body: string,
-    extra: { copy?: string; url?: string } = {}
+    extra: { copy?: string; url?: string; action?: string } = {}
 ): Promise<BarkPushResult> {
     if (!settings.key) return { success: false, message: "Bark key is not configured" };
     const urlError = validateOutboundUrl(settings.serverUrl, { httpsOnly: true });
@@ -145,6 +146,7 @@ export async function sendBarkPush(
                 ...(settings.isArchive ? { isArchive: 1 } : {}),
                 ...(extra.copy ? { copy: extra.copy, autoCopy: 1 } : {}),
                 ...(extra.url ? { url: extra.url } : {}),
+                ...(extra.action ? { action: extra.action } : {}),
             }),
             redirect: "manual",
             signal: AbortSignal.timeout(8000),
@@ -313,12 +315,18 @@ export async function sendMailToBark(
                 ? aiExtract.result
                 : (extractCode(joinSubjectAndBody(subject, text)) || "");
         } catch { /* code extraction failure must not block the push */ }
+        let link = "";
+        try {
+            link = (aiExtract?.type === "auth_link" && aiExtract.result)
+                ? aiExtract.result
+                : (extractAuthLink(subject, [text, parsed?.html].filter(Boolean).join("\n")) || "");
+        } catch { /* link extraction failure must not block the push */ }
         const values: Record<string, string> = {
             to: toAddress,
             from: parsed?.sender || "",
             subject,
             date: new Date().toISOString(),
-            preview: text.replace(/\s+/g, " ").slice(0, 200),
+            preview: (link ? text.split(link).join("") : text).replace(/\s+/g, " ").slice(0, 200),
             code,
         };
         const title = renderTemplate(settings.titleTemplate || "{subject}", values)
@@ -330,8 +338,12 @@ export async function sendMailToBark(
         const qrUrl = settings.qrCodeEnabled && code && env.FRONTEND_URL
             ? `${env.FRONTEND_URL.replace(/\/+$/, "")}/bark-qr#code=${encodeURIComponent(code)}&to=${encodeURIComponent(toAddress)}`
             : undefined;
-        const res = await sendBarkPush(settings, title, body,
-            { copy: code || undefined, url: qrUrl });
+        // Registration link: copy only, never navigate. No url field and
+        // action=alert makes tapping show the copy/share popup instead of
+        // jumping to the link (body preview has the raw link stripped).
+        const res = await sendBarkPush(settings, title, body, link
+            ? { copy: link, action: "alert" }
+            : { copy: code || undefined, url: qrUrl });
         if (!res.success) console.error(res.message);
     } catch (error) {
         console.error("send mail to bark error", (error as Error).message);

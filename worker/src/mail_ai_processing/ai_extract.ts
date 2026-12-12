@@ -8,6 +8,7 @@
 
 import { commonParseMail } from "../utils/mail_parser";
 import { extractCode, joinSubjectAndBody } from "./extract_code";
+import { extractAuthLink } from "./extract_link";
 import { ExtractMode, resolveExtractMode } from "./extract_mode";
 import { getBooleanValue, getJsonSetting } from "../utils";
 import { CONSTANTS } from "../constants";
@@ -272,10 +273,20 @@ export async function extractEmailInfo(
         const runLocalExtract = async () => {
             const localContent = joinSubjectAndBody(parsedEmail?.subject, emailContent);
             const code = localContent ? extractCode(localContent) : null;
-            if (!code) return null;
-            const result: ExtractResult = { type: 'auth_code', result: code, result_text: '' };
+            if (code) {
+                const result: ExtractResult = { type: 'auth_code', result: code, result_text: '' };
+                await saveExtractMetadata(env, mailId, result);
+                console.log(`Local code extraction completed for ${mailId}`);
+                return result;
+            }
+            // No code: try a registration/verification link. Scan text and
+            // raw HTML together so button-only links (href) are not lost.
+            const linkBody = [emailContent, parsedEmail?.html].filter(Boolean).join('\n');
+            const link = extractAuthLink(parsedEmail?.subject, linkBody);
+            if (!link) return null;
+            const result: ExtractResult = { type: 'auth_link', result: link, result_text: '' };
             await saveExtractMetadata(env, mailId, result);
-            console.log(`Local code extraction completed for ${mailId}`);
+            console.log(`Local auth link extraction completed for ${mailId}`);
             return result;
         };
 
