@@ -46,14 +46,22 @@ describe('sendBarkPush', () => {
         }) as typeof fetch;
         try {
             const settings = { ...defaultBarkSettings(), enabled: true, key: 'my-key' };
-            const res = await sendBarkPush(settings, 'title', 'body', { copy: '123456' });
+            const longLink = `https://example.com/verify?token=${'A'.repeat(2500)}`;
+            const res = await sendBarkPush(settings, 'title', longLink, { copy: longLink, action: 'alert' });
             assert.equal(res.success, true);
             assert.equal(seenUrl, 'https://api.day.app/push');
             assert.ok(!seenUrl.includes('my-key'));
             assert.equal(seenInit.redirect, 'manual');
             const body = JSON.parse(String(seenInit.body));
             assert.equal(body.device_key, 'my-key');
-            assert.equal(body.copy, '123456');
+            // Body is the link itself, untruncated (Bark history does
+            // not archive copy); copy mirrors it, both spellings set.
+            assert.equal(body.body, longLink);
+            assert.equal(body.copy, longLink);
+            assert.equal(body.autoCopy, '1');
+            assert.equal(body.automaticallyCopy, '1');
+            assert.equal(body.action, 'alert');
+            assert.equal(body.url, undefined);
         } finally { globalThis.fetch = original; }
     });
 

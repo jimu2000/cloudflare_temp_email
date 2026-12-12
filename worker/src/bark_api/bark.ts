@@ -139,12 +139,12 @@ export async function sendBarkPush(
             body: JSON.stringify({
                 device_key: settings.key,
                 title: title.slice(0, 200),
-                body: body.slice(0, 2000),
+                body: body.slice(0, 200),
                 group: settings.group || "email",
                 level: settings.level || "active",
                 ...(settings.sound ? { sound: settings.sound } : {}),
                 ...(settings.isArchive ? { isArchive: 1 } : {}),
-                ...(extra.copy ? { copy: extra.copy, autoCopy: 1 } : {}),
+                ...(extra.copy ? { copy: extra.copy, autoCopy: "1", automaticallyCopy: "1" } : {}),
                 ...(extra.url ? { url: extra.url } : {}),
                 ...(extra.action ? { action: extra.action } : {}),
             }),
@@ -329,21 +329,23 @@ export async function sendMailToBark(
             preview: (link ? text.split(link).join("") : text).replace(/\s+/g, " ").slice(0, 200),
             code,
         };
-        const title = renderTemplate(settings.titleTemplate || "{subject}", values)
-            || subject || "New email";
-        const body = renderTemplate(settings.bodyTemplate || "{preview}", values);
-        // QR page is served by our own frontend and rendered locally with
-        // n-qr-code (no third-party QR service). The Bark server does
-        // receive the code, via the copy field and the tap URL fragment.
-        const qrUrl = settings.qrCodeEnabled && code && env.FRONTEND_URL
-            ? `${env.FRONTEND_URL.replace(/\/+$/, "")}/bark-qr#code=${encodeURIComponent(code)}&to=${encodeURIComponent(toAddress)}`
-            : undefined;
-        // Registration link: copy only, never navigate. No url field and
-        // action=alert makes tapping show the copy/share popup instead of
-        // jumping to the link (body preview has the raw link stripped).
+        // Production A (verified on-device): body is plain text with
+        // no link/code, so Bark history never auto-opens a preview
+        // and tapping never navigates. Link/code lives only in
+        // `copy` (both autoCopy spellings); long-pressing the
+        // notification copies it. action=alert, no url. Other mail
+        // keeps the templated title/body.
+        const title = link ? "注册链接" : code ? "验证码"
+            : renderTemplate(settings.titleTemplate || "{subject}", values)
+                || subject || "New email";
+        const body = link ? "长按通知复制链接"
+            : code ? "长按通知复制验证码"
+            : renderTemplate(settings.bodyTemplate || "{preview}", values);
         const res = await sendBarkPush(settings, title, body, link
             ? { copy: link, action: "alert" }
-            : { copy: code || undefined, url: qrUrl });
+            : code
+                ? { copy: code, action: "alert" }
+                : {});
         if (!res.success) console.error(res.message);
     } catch (error) {
         console.error("send mail to bark error", (error as Error).message);
